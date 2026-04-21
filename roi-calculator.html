@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LaunchPath AI — ROI Calculator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root{
+      --bg-body:#16202f; --bg-shell:#1f2a3d; --bg-card:#2c3a52;
+      --bg-subcard:#32425a; --border:#3a4b65; --border2:#3a4b65;
+      --accent:#22d3ee; --text:#f3f4f6; --muted:#c2c7d1;
+      --good:#5dffb0; --warn:#ffd166; --bad:#ff6b6b;
+    }
+    *{box-sizing:border-box; margin:0; padding:0;}
+    body{
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #16202f 0, #0b1120 60%, #020617 100%);
+      color:var(--text); min-height:100vh;
+    }
+    .wrap{max-width:1180px;margin:0 auto;padding:0 22px;}
+    .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;}
+    .card{
+      background:#2c3a52;
+      border:1px solid var(--border);border-radius:18px;padding:20px;
+      box-shadow:0 14px 40px rgba(0,0,0,.3);
+    }
+    .card h2{margin:0 0 14px;font-size:1.15rem;font-weight:700;letter-spacing:-.3px;}
+    .card h3{margin:0 0 10px;font-size:1rem;color:var(--accent);font-weight:600;}
+
+    .field{margin-bottom:14px;}
+    label.field-label{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px;}
+    input,select{
+      width:100%; padding:10px 13px; border-radius:12px;
+      border:1px solid #3a4b65; background:#111827;
+      color:#f3f4f6; font-size:.9rem; font-family:inherit; outline:none;
+      transition:border-color .15s;
+    }
+    input:focus,select:focus{border-color:rgba(34,211,238,.6);}
+    input::placeholder{color:#6b7a8d;}
+    select option{background:#1f2a3d; color:#f3f4f6;}
+    .btn{border:none;border-radius:999px;padding:11px 20px;font-weight:700;cursor:pointer;font-size:.88rem;font-family:inherit;transition:filter .15s,transform .1s;}
+    .btn:hover{filter:brightness(1.08);transform:translateY(-1px);}
+    .primary{background:linear-gradient(135deg,#22d3ee,#38bdf8);color:#04131f;box-shadow:0 6px 20px rgba(34,211,238,.2);}
+    .ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+    .five-yr-note{
+      margin-top:14px;padding:10px 14px;
+      background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25);
+      border-radius:12px;font-size:.82rem;color:#a5f3fc;line-height:1.5;
+    }
+    .five-yr-note strong{color:var(--accent);}
+    .summary{border-radius:16px;border:1px solid rgba(34,211,238,.3);background:linear-gradient(180deg,rgba(34,211,238,.08),#1f2a3d);padding:14px;}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(93,255,176,.12);border:1px solid rgba(93,255,176,.3);color:var(--good);font-weight:700;font-size:.82rem;}
+    .badge.warn{background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.3);color:var(--warn);}
+    .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+    .kpi{background:#32425a;border:1px solid #3a4b65;border-radius:14px;padding:12px;}
+    .kpi .kpi-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:5px;}
+    .kpi .kpi-value{font-size:1.35rem;font-weight:800;color:var(--accent);}
+    .table{width:100%;border-collapse:separate;border-spacing:0 8px;margin-top:12px;}
+    .table td,.table th{padding:11px 12px;background:#32425a;border:1px solid #3a4b65;}
+    .table th{text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:rgba(15,23,42,.35);}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    @media(max-width:980px){.grid{grid-template-columns:1fr;}}
+
+    /* Tooltip (for metric definitions) */
+    .tip{position:relative; display:inline-flex; align-items:center; gap:8px;}
+    .tip-icon{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:999px;
+      border:1px solid rgba(43,211,255,.45); color:var(--accent); font-weight:900; font-size:12px; line-height:1;
+      background:rgba(43,211,255,.08); cursor:help; user-}
+    .tip-bubble{position:absolute; left:0; top:calc(100% + 8px); width:min(360px, 80vw);
+      padding:10px 12px; border-radius:12px; border:1px solid rgba(148,163,184,.35);
+      background:rgba(8,12,22,.95); color:var(--text); box-shadow:0 18px 50px rgba(0,0,0,.45);
+      font-size:12px; line-height:1.35; opacity:0; transform:translateY(-4px);
+      pointer-events:none; transition:opacity .15s ease, transform .15s ease; z-index:50;}
+    .tip:hover .tip-bubble, .tip:focus-within .tip-bubble{opacity:1; transform:translateY(0);}
+    .tip-title{display:block; color:var(--accent); font-weight:900; margin-bottom:6px; font-size:12px;}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+  
+    /* LP NAV BAR */
+    .lp-nav{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:16px; padding:16px 18px; border-radius:18px;
+      background: linear-gradient(180deg, rgba(15,23,42,.92), rgba(12,20,38,.92));
+      border:1px solid var(--border);
+      box-shadow: 0 14px 40px rgba(0,0,0,.25);
+      margin-bottom: 18px;
+    }
+    .lp-brand{display:flex; align-items:center; gap:12px; min-width: 220px;}
+    .lp-logo{
+      width:44px; height:44px; border-radius:999px;
+      background: radial-gradient(circle at 30% 20%, rgba(43,211,255,1) 0%, rgba(43,211,255,.55) 35%, rgba(12,20,38,1) 85%);
+      box-shadow: 0 0 18px rgba(43,211,255,.35);
+      border:1px solid rgba(43,211,255,.35);
+      flex:0 0 auto;
+    }
+    .lp-brand-text{line-height:1.05}
+    .lp-brand-text .title{font-weight:900; letter-spacing:.18em; text-transform:uppercase; font-size:16px;}
+    .lp-brand-text .sub{color:var(--muted); font-size:13px; margin-top:4px;}
+    .lp-nav-links{display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end;}
+    .nav-pill{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding:8px 16px; border-radius:999px;
+      border:1px solid rgba(43,211,255,.5);
+      color:var(--text); text-decoration:none;
+      background: rgba(15,23,42,.35);
+      font-weight:800;
+      transition: .15s;
+    font-size:14px;font-weight:700;}
+    .nav-pill:hover{filter:brightness(1.12); transform: translateY(-1px);}
+
+  </style>
+</head>
+<body>
+
+  <!-- LP NAV -->
+  <div class="wrap" style="padding-top:22px;padding-bottom:0;">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:40px;height:40px;border-radius:999px;flex-shrink:0;background:radial-gradient(circle at 30% 0,#22d3ee 0,#0ea5e9 40%,#111827 95%);box-shadow:0 0 0 2px rgba(56,189,248,.6),0 14px 30px rgba(15,23,42,.9);"></div>
+        <div>
+          <div style="font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;">LaunchPath AI</div>
+          <div style="font-size:.8rem;color:#cbd5f5;margin-top:2px;">Plan Smarter · Apply Better</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <a href="index.html" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(15,23,42,.55);color:rgba(224,242,254,.86);text-decoration:none;font-size:.86rem;white-space:nowrap;">Home</a>
+        <a href="student-workplace.html" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(15,23,42,.55);color:rgba(224,242,254,.86);text-decoration:none;font-size:.86rem;white-space:nowrap;">Student Workspace</a>
+        <a href="student-login.html" style="padding:9px 16px;border-radius:999px;border:1px solid rgba(148,163,184,.45);background:rgba(15,23,42,.55);color:rgba(224,242,254,.86);text-decoration:none;font-size:.86rem;white-space:nowrap;">Sign In</a>
+      </div>
+    </header>
+  </div>
+
+
+  <div class="wrap" id="roi-report-content" style="padding-bottom:0;">
+  <div style="margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #1f2937;">
+    <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.2em;color:#22d3ee;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+      <span style="display:inline-block;width:20px;height:1.5px;background:#22d3ee;"></span>Financial Intelligence
+    </div>
+    <h1 style="font-size:clamp(1.6rem,2.2vw + 1rem,2.2rem);font-weight:700;margin:0 0 6px;line-height:1.1;">ROI <span style="color:#22d3ee;">Calculator</span></h1>
+    <p style="color:#9ca3af;font-size:.9rem;margin:0;line-height:1.6;max-width:600px;">Compare two colleges on real net cost, projected 5-year earnings, and Financial Fit Score. Make a smarter decision before you commit.</p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. College Selection &amp; Career</h2>
+
+      <div class="two-col">
+        <div class="field">
+          <label class="field-label">COLLEGE A</label>
+          <select id="collegeA" onchange="onCollegeSelect('A')">
+<option value="">Select College...</option>
+            <option value="Harvard University">Harvard University</option>
+            <option value="MIT">MIT</option>
+            <option value="Stanford University">Stanford University</option>
+            <option value="Yale University">Yale University</option>
+            <option value="Princeton University">Princeton University</option>
+            <option value="University of Pennsylvania">University of Pennsylvania</option>
+            <option value="Columbia University">Columbia University</option>
+            <option value="Duke University">Duke University</option>
+            <option value="Dartmouth College">Dartmouth College</option>
+            <option value="Brown University">Brown University</option>
+            <option value="Cornell University">Cornell University</option>
+            <option value="University of Chicago">University of Chicago</option>
+            <option value="Johns Hopkins University">Johns Hopkins University</option>
+            <option value="Caltech">Caltech</option>
+            <option value="Northwestern University">Northwestern University</option>
+            <option value="Vanderbilt University">Vanderbilt University</option>
+            <option value="Rice University">Rice University</option>
+            <option value="Georgetown University">Georgetown University</option>
+            <option value="Notre Dame">Notre Dame</option>
+            <option value="Emory University">Emory University</option>
+            <option value="Carnegie Mellon University">Carnegie Mellon University</option>
+            <option value="Washington University in St. Louis">Washington University in St. Louis</option>
+            <option value="Tufts University">Tufts University</option>
+            <option value="Boston College">Boston College</option>
+            <option value="Boston University">Boston University</option>
+            <option value="New York University">New York University</option>
+            <option value="Northeastern University">Northeastern University</option>
+            <option value="Tulane University">Tulane University</option>
+            <option value="Case Western Reserve University">Case Western Reserve University</option>
+            <option value="Lehigh University">Lehigh University</option>
+            <option value="Villanova University">Villanova University</option>
+            <option value="Wake Forest University">Wake Forest University</option>
+            <option value="Rensselaer Polytechnic Institute">Rensselaer Polytechnic Institute</option>
+            <option value="George Washington University">George Washington University</option>
+            <option value="Fordham University">Fordham University</option>
+            <option value="University of Miami">University of Miami</option>
+            <option value="Syracuse University">Syracuse University</option>
+            <option value="Drexel University">Drexel University</option>
+            <option value="Temple University">Temple University</option>
+            <option value="UC Berkeley">UC Berkeley</option>
+            <option value="UCLA">UCLA</option>
+            <option value="University of Michigan">University of Michigan</option>
+            <option value="University of Virginia">University of Virginia</option>
+            <option value="University of North Carolina">University of North Carolina</option>
+            <option value="Georgia Tech">Georgia Tech</option>
+            <option value="University of Wisconsin-Madison">University of Wisconsin-Madison</option>
+            <option value="Ohio State University">Ohio State University</option>
+            <option value="Penn State University">Penn State University</option>
+            <option value="University of Florida">University of Florida</option>
+            <option value="University of Texas at Austin">University of Texas at Austin</option>
+            <option value="Purdue University">Purdue University</option>
+            <option value="University of Illinois Urbana-Champaign">University of Illinois Urbana-Champaign</option>
+            <option value="University of Washington">University of Washington</option>
+            <option value="Michigan State University">Michigan State University</option>
+            <option value="University of Maryland">University of Maryland</option>
+            <option value="Indiana University Bloomington">Indiana University Bloomington</option>
+            <option value="University of Georgia">University of Georgia</option>
+            <option value="University of Minnesota">University of Minnesota</option>
+            <option value="University of Connecticut">University of Connecticut</option>
+            <option value="Rutgers University">Rutgers University</option>
+            <option value="University of Pittsburgh">University of Pittsburgh</option>
+            <option value="Colorado State University">Colorado State University</option>
+            <option value="University of Colorado Boulder">University of Colorado Boulder</option>
+            <option value="Arizona State University">Arizona State University</option>
+            <option value="University of Arizona">University of Arizona</option>
+            <option value="Clemson University">Clemson University</option>
+            <option value="University of South Carolina">University of South Carolina</option>
+            <option value="Iowa State University">Iowa State University</option>
+            <option value="University of Iowa">University of Iowa</option>
+            <option value="Miami University Ohio">Miami University Ohio</option>
+            <option value="University of Delaware">University of Delaware</option>
+            <option value="Virginia Tech">Virginia Tech</option>
+            <option value="North Carolina State University">North Carolina State University</option>
+            <option value="University of Tennessee">University of Tennessee</option>
+            <option value="Auburn University">Auburn University</option>
+            <option value="University of Alabama">University of Alabama</option>
+            <option value="NJIT">NJIT</option>
+            <option value="Stevens Institute of Technology">Stevens Institute of Technology</option>
+            <option value="Stony Brook University">Stony Brook University</option>
+            <option value="University at Buffalo">University at Buffalo</option>
+            <option value="Binghamton University">Binghamton University</option>
+            <option value="Baruch College CUNY">Baruch College CUNY</option>
+            <option value="UC San Diego">UC San Diego</option>
+            <option value="UC Davis">UC Davis</option>
+            <option value="UC Santa Barbara">UC Santa Barbara</option>
+            <option value="UC Irvine">UC Irvine</option>
+            <option value="UC Santa Cruz">UC Santa Cruz</option>
+            <option value="University of Oregon">University of Oregon</option>
+            <option value="Oregon State University">Oregon State University</option>
+            <option value="University of New Hampshire">University of New Hampshire</option>
+            <option value="Marquette University">Marquette University</option>
+            <option value="Loyola University Chicago">Loyola University Chicago</option>
+            <option value="Santa Clara University">Santa Clara University</option>
+            <option value="Gonzaga University">Gonzaga University</option>
+            <option value="University of Vermont">University of Vermont</option>
+            <option value="St. John's University">St. John's University</option>
+            <option value="Seton Hall University">Seton Hall University</option>
+            <option value="Monmouth University">Monmouth University</option>
+            <option value="Rider University">Rider University</option>
+            <option value="Mississippi State University">Mississippi State University</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">COLLEGE B</label>
+          <select id="collegeB" onchange="onCollegeSelect('B')">
+<option value="">Select College...</option>
+            <option value="Harvard University">Harvard University</option>
+            <option value="MIT">MIT</option>
+            <option value="Stanford University">Stanford University</option>
+            <option value="Yale University">Yale University</option>
+            <option value="Princeton University">Princeton University</option>
+            <option value="University of Pennsylvania">University of Pennsylvania</option>
+            <option value="Columbia University">Columbia University</option>
+            <option value="Duke University">Duke University</option>
+            <option value="Dartmouth College">Dartmouth College</option>
+            <option value="Brown University">Brown University</option>
+            <option value="Cornell University">Cornell University</option>
+            <option value="University of Chicago">University of Chicago</option>
+            <option value="Johns Hopkins University">Johns Hopkins University</option>
+            <option value="Caltech">Caltech</option>
+            <option value="Northwestern University">Northwestern University</option>
+            <option value="Vanderbilt University">Vanderbilt University</option>
+            <option value="Rice University">Rice University</option>
+            <option value="Georgetown University">Georgetown University</option>
+            <option value="Notre Dame">Notre Dame</option>
+            <option value="Emory University">Emory University</option>
+            <option value="Carnegie Mellon University">Carnegie Mellon University</option>
+            <option value="Washington University in St. Louis">Washington University in St. Louis</option>
+            <option value="Tufts University">Tufts University</option>
+            <option value="Boston College">Boston College</option>
+            <option value="Boston University">Boston University</option>
+            <option value="New York University">New York University</option>
+            <option value="Northeastern University">Northeastern University</option>
+            <option value="Tulane University">Tulane University</option>
+            <option value="Case Western Reserve University">Case Western Reserve University</option>
+            <option value="Lehigh University">Lehigh University</option>
+            <option value="Villanova University">Villanova University</option>
+            <option value="Wake Forest University">Wake Forest University</option>
+            <option value="Rensselaer Polytechnic Institute">Rensselaer Polytechnic Institute</option>
+            <option value="George Washington University">George Washington University</option>
+            <option value="Fordham University">Fordham University</option>
+            <option value="University of Miami">University of Miami</option>
+            <option value="Syracuse University">Syracuse University</option>
+            <option value="Drexel University">Drexel University</option>
+            <option value="Temple University">Temple University</option>
+            <option value="UC Berkeley">UC Berkeley</option>
+            <option value="UCLA">UCLA</option>
+            <option value="University of Michigan">University of Michigan</option>
+            <option value="University of Virginia">University of Virginia</option>
+            <option value="University of North Carolina">University of North Carolina</option>
+            <option value="Georgia Tech">Georgia Tech</option>
+            <option value="University of Wisconsin-Madison">University of Wisconsin-Madison</option>
+            <option value="Ohio State University">Ohio State University</option>
+            <option value="Penn State University">Penn State University</option>
+            <option value="University of Florida">University of Florida</option>
+            <option value="University of Texas at Austin">University of Texas at Austin</option>
+            <option value="Purdue University">Purdue University</option>
+            <option value="University of Illinois Urbana-Champaign">University of Illinois Urbana-Champaign</option>
+            <option value="University of Washington">University of Washington</option>
+            <option value="Michigan State University">Michigan State University</option>
+            <option value="University of Maryland">University of Maryland</option>
+            <option value="Indiana University Bloomington">Indiana University Bloomington</option>
+            <option value="University of Georgia">University of Georgia</option>
+            <option value="University of Minnesota">University of Minnesota</option>
+            <option value="University of Connecticut">University of Connecticut</option>
+            <option value="Rutgers University">Rutgers University</option>
+            <option value="University of Pittsburgh">University of Pittsburgh</option>
+            <option value="Colorado State University">Colorado State University</option>
+            <option value="University of Colorado Boulder">University of Colorado Boulder</option>
+            <option value="Arizona State University">Arizona State University</option>
+            <option value="University of Arizona">University of Arizona</option>
+            <option value="Clemson University">Clemson University</option>
+            <option value="University of South Carolina">University of South Carolina</option>
+            <option value="Iowa State University">Iowa State University</option>
+            <option value="University of Iowa">University of Iowa</option>
+            <option value="Miami University Ohio">Miami University Ohio</option>
+            <option value="University of Delaware">University of Delaware</option>
+            <option value="Virginia Tech">Virginia Tech</option>
+            <option value="North Carolina State University">North Carolina State University</option>
+            <option value="University of Tennessee">University of Tennessee</option>
+            <option value="Auburn University">Auburn University</option>
+            <option value="University of Alabama">University of Alabama</option>
+            <option value="NJIT">NJIT</option>
+            <option value="Stevens Institute of Technology">Stevens Institute of Technology</option>
+            <option value="Stony Brook University">Stony Brook University</option>
+            <option value="University at Buffalo">University at Buffalo</option>
+            <option value="Binghamton University">Binghamton University</option>
+            <option value="Baruch College CUNY">Baruch College CUNY</option>
+            <option value="UC San Diego">UC San Diego</option>
+            <option value="UC Davis">UC Davis</option>
+            <option value="UC Santa Barbara">UC Santa Barbara</option>
+            <option value="UC Irvine">UC Irvine</option>
+            <option value="UC Santa Cruz">UC Santa Cruz</option>
+            <option value="University of Oregon">University of Oregon</option>
+            <option value="Oregon State University">Oregon State University</option>
+            <option value="University of New Hampshire">University of New Hampshire</option>
+            <option value="Marquette University">Marquette University</option>
+            <option value="Loyola University Chicago">Loyola University Chicago</option>
+            <option value="Santa Clara University">Santa Clara University</option>
+            <option value="Gonzaga University">Gonzaga University</option>
+            <option value="University of Vermont">University of Vermont</option>
+            <option value="St. John's University">St. John's University</option>
+            <option value="Seton Hall University">Seton Hall University</option>
+            <option value="Monmouth University">Monmouth University</option>
+            <option value="Rider University">Rider University</option>
+            <option value="Mississippi State University">Mississippi State University</option>
+          </select>
+        </div>
+      </div><!-- end two-col colleges -->
+
+      <div class="two-col" style="margin-top:14px;">
+        <div class="field">
+          <label class="field-label">ANNUAL NET COST (A)</label>
+          <input id="costA" type="number" placeholder="e.g. 40000" oninput="updateFourYearTotals()">
+        </div>
+        <div class="field">
+          <label class="field-label">ANNUAL NET COST (B)</label>
+          <input id="costB" type="number" placeholder="e.g. 25000" oninput="updateFourYearTotals()">
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-top:0;">
+        <div class="field">
+          <label class="field-label">ESTIMATED 4-YEAR TOTAL (A)</label>
+          <input id="costA4yr" type="text" readonly placeholder="Auto-calculated">
+        </div>
+        <div class="field">
+          <label class="field-label">ESTIMATED 4-YEAR TOTAL (B)</label>
+          <input id="costB4yr" type="text" readonly placeholder="Auto-calculated">
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:0;">
+        <label class="field-label">TARGET FIELD OF STUDY</label>
+        <select id="fieldStudy" onchange="updateDefaultSalary()">
+          <option value="">Select Field...</option>
+          <option value="90000">Data Science / Machine Learning</option>
+          <option value="85000">Computer Science / Software Engineering</option>
+          <option value="82000">Electrical Engineering</option>
+          <option value="80000">Mechanical Engineering</option>
+          <option value="76000">Nursing / Healthcare</option>
+          <option value="72000">Finance &amp; Analytics</option>
+          <option value="68000">Business / Management</option>
+          <option value="65000">Accounting</option>
+          <option value="60000">Biology / Pre-Med</option>
+          <option value="52000">Psychology / Social Work</option>
+        </select>
+      </div>
+
+      <div class="two-col" style="margin-top:0;">
+        <div class="field">
+          <label class="field-label">EST. STARTING SALARY (A)</label>
+          <input id="startSalaryA" type="number" placeholder="e.g. 75000">
+        </div>
+        <div class="field">
+          <label class="field-label">EST. STARTING SALARY (B)</label>
+          <input id="startSalaryB" type="number" placeholder="e.g. 75000">
+        </div>
+      </div>
+
+      <div class="five-yr-note">
+        <strong>5-Year ROI Projection</strong> — LaunchPath AI calculates your return on investment over 5 years post-graduation, when most graduates hit their earning stride.
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" onclick="calculateROI()">Calculate ROI Summary</button>
+        <button class="btn ghost" id="pdfBtn" style="display:none;background:var(--good);color:#0b1320;border:none;" onclick="exportPDF()">Download Parent Report (.PDF)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Key Decision Summary</h2>
+      <div class="summary">
+        <div id="winnerBadge" class="badge warn">Select values to begin</div>
+
+        <div id="bottomLine" style="margin-top:12px;padding:12px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:rgba(15,23,42,.5);font-size:.88rem;line-height:1.5;">
+          <b>Executive Analysis:</b> Awaiting comparison data...
+        </div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">TOTAL DEGREE COST</div>
+            <div class="kpi-value" id="resCost">--</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">PAYBACK PERIOD</div>
+            <div class="kpi-value" id="resPay">--</div>
+          </div>
+        </div>
+
+        <table class="table">
+          <thead>
+            <tr><th>METRIC</th><th style="text-align:right;">RESULT</th></tr>
+          </thead>
+          <tbody>
+            <tr><td id="roiLabelCell">NET ROI Projection</td><td id="tabRoi" style="text-align:right; font-weight:800;">--</td></tr>
+            <tr>
+              <td>
+                <span class="tip">
+                  Total Debt / Interest Risk
+                  <span class="tip-icon" aria-label="Definition" tabindex="0">i</span>
+                  <span class="tip-bubble" role="tooltip">
+                    Estimate of interest exposure used for comparison: <b>Total Principal (4-year cost)</b> × <b>6.39%</b> × <b>5-year</b> risk factor.
+                  </span>
+                </span>
+              </td>
+              <td id="tabRisk" style="text-align:right; font-weight:800;">--</td>
+            </tr>
+          </tbody>
+        </table>
+
+      </div>
+    </div>
+  </div>
+  <!-- Disclaimers -->
+  <div class="card" style="margin-top:16px;">
+    <h2 style="margin-top:0;">Disclaimers & Formula Disclosure</h2>
+    <div style="color: var(--muted); font-size: 12px; line-height: 1.55;">
+      <p style="margin:0 0 10px;">
+        <b style="color:var(--text);">Disclaimer:</b>
+        This ROI projection is a mathematical model based on user-provided inputs and historical institutional averages.
+        It is intended for strategic comparison only and does not guarantee future earnings, job placement, or specific loan interest rates.
+        Actual results vary based on individual performance, market shifts, and specific financial aid packages.
+      </p>
+      <p style="margin:0;">
+        <b style="color:var(--text);">ROI Formula:</b>
+        Career Earnings (net of 20% estimated tax) minus Total Cost.
+        <b style="color:var(--text);">Total Cost Calculation:</b>
+        (Annual Net Cost × 4) + (Total Principal × 6.39% × 5-Year Interest Risk Factor).
+        <b style="color:var(--text);">Prestige Multiplier:</b>
+        Institutions identified as “Elite” carry a 25% starting salary premium and a 5.5% annual growth ceiling vs. the 3.9% standard baseline.
+      </p>
+    </div>
+  </div>
+
+</div><!-- end roi-report-content -->
+
+<footer style="border-top:1px solid #1f2937;padding:24px 22px 28px;margin-top:40px;">
+  <div style="max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div style="font-size:.8rem;color:#374151;"><strong style="color:#9ca3af;">LaunchPath AI</strong> &copy; 2026. All rights reserved.</div>
+    <div style="display:flex;gap:20px;">
+      <a href="#" style="font-size:.8rem;color:#374151;text-decoration:none;">Privacy Policy</a>
+      <a href="#" style="font-size:.8rem;color:#374151;text-decoration:none;">Terms of Use</a>
+      <a href="mailto:hello@launchpathai.com" style="font-size:.8rem;color:#374151;text-decoration:none;">Contact Us</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Prestige Multiplier & Analysis Logic Update
+  const ELITES = ["Harvard", "Yale", "Stanford", "MIT", "Princeton", "UPenn", "Columbia", "Duke", "Georgetown", "U-Michigan", "UVA"];
+
+  // Simple placeholder net cost lookup (user can override by typing)
+  const costLookup = {
+    "Harvard University": 20000,
+    "MIT": 24000,
+    "Stanford University": 23000,
+    "Yale University": 22000,
+    "Princeton University": 18000,
+    "University of Pennsylvania": 35000,
+    "Columbia University": 38000,
+    "Duke University": 37000,
+    "Dartmouth College": 28000,
+    "Brown University": 32000,
+    "Cornell University": 34000,
+    "University of Chicago": 36000,
+    "Johns Hopkins University": 33000,
+    "Caltech": 26000,
+    "Northwestern University": 35000,
+    "Vanderbilt University": 34000,
+    "Rice University": 29000,
+    "Georgetown University": 36000,
+    "Notre Dame": 35000,
+    "Emory University": 33000,
+    "Carnegie Mellon University": 37000,
+    "Washington University in St. Louis": 36000,
+    "Tufts University": 34000,
+    "Boston College": 34000,
+    "Boston University": 36000,
+    "New York University": 42000,
+    "Northeastern University": 36000,
+    "Tulane University": 35000,
+    "Case Western Reserve University": 32000,
+    "Lehigh University": 34000,
+    "Villanova University": 34000,
+    "Wake Forest University": 35000,
+    "Rensselaer Polytechnic Institute": 36000,
+    "George Washington University": 38000,
+    "Fordham University": 32000,
+    "University of Miami": 34000,
+    "Syracuse University": 32000,
+    "Drexel University": 30000,
+    "Temple University": 20000,
+    "UC Berkeley": 28000,
+    "UCLA": 26000,
+    "University of Michigan": 28000,
+    "University of Virginia": 22000,
+    "University of North Carolina": 20000,
+    "Georgia Tech": 16000,
+    "University of Wisconsin-Madison": 18000,
+    "Ohio State University": 18000,
+    "Penn State University": 22000,
+    "University of Florida": 14000,
+    "University of Texas at Austin": 16000,
+    "Purdue University": 16000,
+    "University of Illinois Urbana-Champaign": 22000,
+    "University of Washington": 18000,
+    "Michigan State University": 18000,
+    "University of Maryland": 18000,
+    "Indiana University Bloomington": 18000,
+    "University of Georgia": 14000,
+    "University of Minnesota": 20000,
+    "University of Connecticut": 24000,
+    "Rutgers University": 22000,
+    "University of Pittsburgh": 26000,
+    "Colorado State University": 16000,
+    "University of Colorado Boulder": 18000,
+    "Arizona State University": 14000,
+    "University of Arizona": 14000,
+    "Clemson University": 18000,
+    "University of South Carolina": 16000,
+    "Iowa State University": 14000,
+    "University of Iowa": 14000,
+    "Miami University Ohio": 20000,
+    "University of Delaware": 20000,
+    "Virginia Tech": 18000,
+    "North Carolina State University": 14000,
+    "University of Tennessee": 16000,
+    "Auburn University": 16000,
+    "University of Alabama": 14000,
+    "NJIT": 22000,
+    "Stevens Institute of Technology": 34000,
+    "Stony Brook University": 22000,
+    "University at Buffalo": 18000,
+    "Binghamton University": 16000,
+    "Baruch College CUNY": 8000,
+    "UC San Diego": 24000,
+    "UC Davis": 24000,
+    "UC Santa Barbara": 24000,
+    "UC Irvine": 24000,
+    "UC Santa Cruz": 22000,
+    "University of Oregon": 18000,
+    "Oregon State University": 16000,
+    "University of New Hampshire": 22000,
+    "Marquette University": 28000,
+    "Loyola University Chicago": 28000,
+    "Santa Clara University": 32000,
+    "Gonzaga University": 26000,
+    "University of Vermont": 26000,
+    "St. John's University": 24000,
+    "Seton Hall University": 24000,
+    "Monmouth University": 22000,
+    "Rider University": 20000,
+    "Mississippi State University": 12000,
+  };
+
+  function formatMoneyUSD(n) {
+    return Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  }
+  function formatMoneyCompact(n) {
+    const abs = Math.abs(Number(n)); const sign = Number(n) < 0 ? "-" : "";
+    if (abs >= 1000000) return `${sign}$${(abs/1000000).toFixed(2)}M`;
+    if (abs >= 1000) return `${sign}$${Math.round(abs/1000)}K`;
+    return `${sign}$${Math.round(abs)}`;
+  }
+
+  function updateFourYearTotals() {
+    const a = parseFloat(document.getElementById('costA').value);
+    const b = parseFloat(document.getElementById('costB').value);
+    document.getElementById('costA4yr').value = (a && a > 0) ? formatMoneyUSD(a * 4) : "";
+    document.getElementById('costB4yr').value = (b && b > 0) ? formatMoneyUSD(b * 4) : "";
+  }
+
+  async function onCollegeSelect(side) {
+    const selId = side === 'A' ? 'collegeA' : 'collegeB';
+    const costId = side === 'A' ? 'costA' : 'costB';
+
+    const picked = document.getElementById(selId).value;
+    if (!picked) return;
+
+    // Auto-fill estimated net cost (still editable)
+    const est = costLookup[picked] ?? 32000;
+    document.getElementById(costId).value = est;
+    updateFourYearTotals();
+  }
+
+  function updateDefaultSalary() {
+    const raw = document.getElementById('fieldStudy').value;
+    const val = raw ? Math.round(parseFloat(raw)) : "";
+    document.getElementById('startSalaryA').value = val;
+    document.getElementById('startSalaryB').value = val;
+  }
+
+  function calculateROI() {
+    const cA = parseFloat(document.getElementById('costA').value);
+    const cB = parseFloat(document.getElementById('costB').value);
+    const salA_input = parseFloat(document.getElementById('startSalaryA').value);
+    const salB_input = parseFloat(document.getElementById('startSalaryB').value);
+    const nA = document.getElementById('collegeA').value;
+    const nB = document.getElementById('collegeB').value;
+    const years = 5;
+
+    if (!nA || !nB) { alert("Please select College A and College B."); return; }
+    if (!cA || !cB || !salA_input || !salB_input) { alert("Complete all cost and salary fields."); return; }
+
+    const isEliteA = ELITES.includes(nA);
+    const isEliteB = ELITES.includes(nB);
+
+    const calc = (costAnnual, salInput, isElite) => {
+      const startSal = isElite ? salInput * 1.25 : salInput;
+      const growth = isElite ? 0.055 : 0.039;
+      const INT = 0.0639, TAX = 0.80;
+
+      const totalCost = (costAnnual * 4) + (costAnnual * 4 * INT * 5);
+      let earnings = 0, curr = startSal;
+
+      for (let i=0; i<years; i++) {
+        earnings += (curr * TAX);
+        curr *= (1 + growth);
+      }
+      return {
+        total: totalCost,
+        roi: earnings - totalCost,
+        earn: earnings,
+        payback: totalCost / startSal,
+        risk: (costAnnual * 4 * INT * 5),
+        elite: isElite
+      };
+    };
+
+    const resA = calc(cA, salA_input, isEliteA);
+    const resB = calc(cB, salB_input, isEliteB);
+
+    const margin = Math.abs(resA.roi - resB.roi);
+    const totalMax = Math.max(resA.earn, resB.earn);
+    const isTie = totalMax > 0 ? margin < (totalMax * 0.02) : false; // 2% tie threshold
+
+    const winner = resA.roi > resB.roi ? {n: nA, res: resA, aWins: true} : {n: nB, res: resB, aWins: false};
+
+    // KPI/table updates
+    document.getElementById('resCost').innerText = formatMoneyCompact(winner.res.total);
+    document.getElementById('resPay').innerText = `${winner.res.payback.toFixed(1)} yrs`;
+    document.getElementById('tabRoi').innerText = formatMoneyCompact(winner.res.roi);
+    document.getElementById('tabRisk').innerText = formatMoneyCompact(winner.res.risk);
+
+    // Winner badge
+    if (isTie) {
+      document.getElementById('winnerBadge').innerText = "Strategic Tie: Brand Choice";
+      document.getElementById('winnerBadge').className = "badge warn";
+    } else {
+      document.getElementById('winnerBadge').innerText = "Winner: " + winner.n;
+      document.getElementById('winnerBadge').className = "badge";
+    }
+
+    // Parent context reasoning
+    let context = "";
+    const winnerCostIsHigher = winner.aWins ? (cA > cB) : (cB > cA);
+
+    if (isTie) {
+      context = "The financial outcomes for both institutions are virtually identical (< 2% variance). Prioritize cultural fit, location, and specific internship/research pipelines over ROI.";
+    } else if (winner.res.elite && winnerCostIsHigher) {
+      context = "While the upfront cost is higher, the 'Elite Signal' can accelerate early-career access to top internships and Tier-1 employers, raising the salary floor and compounding earnings over time.";
+    } else if (!winner.res.elite) {
+      context = "A lower debt-to-income profile increases flexibility—career pivots, graduate school, investing, or buying a home—because less cash flow is diverted to loan servicing.";
+    } else {
+      context = "Network and recruiting pipelines matter: alumni access and internship placement can boost early outcomes and reduce friction in landing strong first roles.";
+    }
+
+    document.getElementById('bottomLine').innerHTML =
+      `<b>Executive Analysis:</b> Over <b>${years} years</b>, <b>${isTie ? 'both paths are viable' : winner.n + ' is the superior choice'}</b>. The model projects <b>${formatMoneyCompact(margin)}</b> in net difference.<br><br><b>Strategic Context:</b> ${context}`;
+
+    // enable PDF button
+    document.getElementById('pdfBtn').style.display = "inline-flex";
+  }
+
+  function exportPDF() {
+    const element = document.getElementById('roi-report-content');
+    html2pdf().from(element).set({
+      margin: 10,
+      filename: 'LaunchPath_ROI_Report_v5_12.pdf',
+      html2canvas: { scale: 2, backgroundColor: '#0b1320' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    }).save();
+  }
+</script>
+</body>
+</html>
